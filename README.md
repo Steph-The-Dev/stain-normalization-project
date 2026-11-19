@@ -148,9 +148,9 @@ three runs:
  
 - Without pretraining, a new hospital costs 21 points; Macenko recovers 12.5, almost all of it in the color outlier (hospital 2).
 - With pretraining the gap disappears. Macenko still adds 2.7 points on average, but slightly lowers accuracy in hospital 1.
-- Under artificial stain shifts (σ = 0.5), 17.1 % of predictions flip without protection, 7.6 % with HED augmentation and 1.9 % with Macenko.
+- Under artificial stain shifts (σ = 0.5), 17.1 % of predictions flip without protection, 7.6 % with HED augmentation and 1.9 % with Macenko. The shift scales stain concentrations per slide — exactly the kind of change Macenko is designed to reverse, so this test favors it by construction.
 - The Macenko rows use the dark-pixel filter described under [Methods](#methods). Without it, the pretrained Macenko run scores slightly higher on unseen hospitals (92.7 %), but with corrupted stain vectors in 16 of 50 slides — the table reports the corrected, more conservative numbers.
-- Note: the pretrained baseline scores lower on held-out slides of the training hospitals (85.7) than on the unseen hospitals (88.7). This is not examined further here.
+- Note: the pretrained baseline scores lower on held-out slides of the training hospitals (85.7) than on the unseen hospitals (88.7). The in-distribution test set comes from only six slides (two per training hospital), so this estimate is noisy.
 This is a small replication on one public dataset, not a clinical study.
 These experiments are the basis of the talk *"Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht"* at the tfz Medical Cluster (Technologie Forum Zug), 24 November 2026.
 Details, limitations and all numbers: [`experiments/README.md`](experiments/README.md) (in German).
