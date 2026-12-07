@@ -216,6 +216,18 @@ every push via [GitHub Actions](.github/workflows/tests.yml).
 - [x] Dark-pixel filter for robust Macenko stain-vector estimation
 - [ ] Reinhard and CUT in the cross-domain evaluation
 ---
+
+## Use of AI tools
+
+This project was built with the help of an AI coding assistant (Claude).
+I used it mainly for boilerplate code, refactoring, test scaffolding and
+first drafts of documentation.
+
+The research question, the experimental design, the choice of datasets and
+methods, and the interpretation of the results are my own. I reviewed all
+generated code, ran and checked every experiment myself, and can explain
+every part of the pipeline.
+---
  
 ## About the Author
  
