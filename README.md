@@ -110,6 +110,7 @@ processing and in evaluation.
    Converts RGB pixels into Optical Density (OD) space and uses SVD to estimate hematoxylin & eosin stain vectors, then matches stain concentrations to the target. *Uses the same tissue masking for cleaner stain-vector estimation and background preservation. Very dark pixels (brightest channel < 60) are excluded from the stain-vector estimate: in the Camelyon17 experiment they biased the hematoxylin vector in 16 of 50 slides.*
 3. **Contrastive Unpaired Translation (CUT + SSIM)** — [`src/normalizers/cut.py`](src/normalizers/cut.py)  
    A ResNet generator trained with PatchNCE contrastive loss and a structural SSIM loss. Nearest-neighbor upsampling avoids checkerboard artifacts; Gaussian-feathered alpha matting gives smooth tissue-to-background transitions. Cosine-annealing LR and color-jitter augmentation for stable training. In the app, the model is trained on the fly on the selected image pair (CPU-friendly, small network).
+
 **Supporting modules**
  
 | Module | Purpose |
@@ -132,6 +133,7 @@ and statistically (SSIM, PSNR, CIELAB ΔL/Δab, RGB parade):
 - Macenko normalization aligns the stain colors and keeps the stain amounts.
 - CUT-based normalization can adapt local appearance, but may introduce
   artifacts or alter biologically relevant details.
+
 **Cross-domain experiment ([`experiments/`](experiments/)).** Tumor/normal
 classification on Camelyon17-WILDS patches with a ResNet-18, trained on
 hospitals 0, 3, 4 and tested on hospitals 1 and 2. Accuracy in %, mean of
@@ -151,8 +153,9 @@ three runs:
 - Under artificial stain shifts (σ = 0.5), 17.1 % of predictions flip without protection, 7.6 % with HED augmentation and 1.9 % with Macenko. The shift scales stain concentrations per slide — exactly the kind of change Macenko is designed to reverse, so this test favors it by construction.
 - The Macenko rows use the dark-pixel filter described under [Methods](#methods). Without it, the pretrained Macenko run scores slightly higher on unseen hospitals (92.7 %), but with corrupted stain vectors in 16 of 50 slides — the table reports the corrected, more conservative numbers.
 - Note: the pretrained baseline scores lower on held-out slides of the training hospitals (85.7) than on the unseen hospitals (88.7). The in-distribution test set comes from only six slides (two per training hospital), so this estimate is noisy.
+
 This is a small replication on one public dataset, not a clinical study.
-These experiments are the basis of the talk *"Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht"* at the tfz Medical Cluster (Technologie Forum Zug), 24 November 2026.
+These experiments were presented in the talk *"Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht"* at the tfz Medical Cluster (Technologie Forum Zug), 24 November 2026.
 Details, limitations and all numbers: [`experiments/README.md`](experiments/README.md) (in German).
  
 ---
@@ -174,6 +177,7 @@ Further technical limitations:
 - Results depend on the choice of the target (reference) image.
 - The CUT model in the app is trained on a single image pair for a few epochs; it is a demonstration, not a production-grade model.
 - Tissue masking uses simple thresholds and may need tuning for unusual stains or scanners.
+
 ---
  
 ## Testing
@@ -199,6 +203,7 @@ every push via [GitHub Actions](.github/workflows/tests.yml).
 - **PyTorch** — CUT generator, PatchNCE and SSIM losses; ONNX export
 - **Streamlit** — interactive comparison app
 - **pytest & GitHub Actions** — automated testing
+
 ---
  
 ## Roadmap
@@ -215,6 +220,7 @@ every push via [GitHub Actions](.github/workflows/tests.yml).
 - [x] Cross-domain evaluation on Camelyon17-WILDS: Macenko vs. HED augmentation on a downstream classifier ([`experiments/`](experiments/))
 - [x] Dark-pixel filter for robust Macenko stain-vector estimation
 - [ ] Reinhard and CUT in the cross-domain evaluation
+
 ---
 
 ## Use of AI tools
@@ -227,6 +233,7 @@ The research question, the experimental design, the choice of datasets and
 methods, and the interpretation of the results are my own. I reviewed all
 generated code, ran and checked every experiment myself, and can explain
 every part of the pipeline.
+
 ---
  
 ## About the Author
