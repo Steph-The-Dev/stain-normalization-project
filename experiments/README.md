@@ -1,24 +1,24 @@
-# Experimente: Domain Shift auf Camelyon17-WILDS
+# Experiments: domain shift on Camelyon17-WILDS
 
-Diese Notebooks messen, was ein fremdes Spital ein Modell kostet und was Stain Normalization (Macenko) und Farbaugmentation (HED) davon zurückholen. Sie sind die Grundlage des Vortrags «Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht» (tfz Medical Cluster, 24. November 2026).
+These notebooks measure what an unseen hospital costs a model and how much of that stain normalization (Macenko) and color augmentation (HED) recover. They are the basis of the talk *"Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht"* (Domain shift and data quality: how image standardization makes AI models more robust in practice), tfz Medical Cluster, 24 November 2026.
 
-Es ist eine Nachmessung im Kleinen: ein öffentlicher Datensatz, ein kleines Standardnetz (ResNet-18), drei Durchläufe. Die Ergebnisse zeigen Trends, keine allgemeingültigen Effektgrössen. Notebooks und Kommentare sind auf Deutsch.
+It is a small-scale replication: one public dataset, one small standard network (ResNet-18), three runs. The results show trends, not generally valid effect sizes.
 
-## Aufbau
+## Contents
 
-| Notebook | Frage | Braucht |
+| Notebook | Question | Needs |
 | --- | --- | --- |
-| `01_leave_one_center_out.ipynb` | Wie viel Genauigkeit kostet ein fremdes Spital? Was bringen Macenko, HED-Augmentation und beides? | Download (rund 10 GB), GPU empfohlen |
-| `02_robustness_curve.ipynb` | Ab welcher künstlichen Farbverschiebung kippt das Modell? Reagiert es stärker auf Hämatoxylin oder Eosin? | Modelle aus Notebook 1 |
-| `03_measure_shift.ipynb` | Wie verschieden sind die Spitäler in Farbe, Farbvektoren und Merkmalsraum, und verringert Normalisierung das? Ohne Diagnose-Labels. | Stain-Parameter aus Notebook 1 |
+| `01_leave_one_center_out.ipynb` | How much accuracy does an unseen hospital cost? What do Macenko, HED augmentation and both together bring? | Download (about 10 GB), GPU recommended |
+| `02_robustness_curve.ipynb` | At what artificial color shift does the model flip? Does it react more strongly to hematoxylin or eosin? | Models from notebook 1 |
+| `03_measure_shift.ipynb` | How different are the hospitals in color, stain vectors and feature space, and does normalization reduce this? No diagnostic labels needed. | Stain parameters from notebook 1 |
 
-- Training auf Spital 0, 3 und 4, Test auf Spital 1 und 2 (fremd) sowie auf ungesehenen Slides der Trainingsspitäler (bekannt).
-- Macenko-Parameter werden pro Slide aus 32 Ausschnitten geschätzt und brauchen keine Labels.
-- `stainlib.py`: Macenko (Fit pro Slide, Anwendung pro Ausschnitt, Plausibilitätsprüfung), HED-Augmentation, kontrollierte Verschiebungen, Lab-Statistik, MMD, Spital-Erkennbarkeit. Nur NumPy, scikit-image, scikit-learn.
-- `trainlib.py`: Datensatz, Split nach Spital und Slide, Training, Evaluation, Merkmalsextraktion (PyTorch).
-- `extras/`: Diagnose-Skripte zu den verfälschten Farbvektoren (siehe unten).
+- Training on hospitals 0, 3 and 4, testing on hospitals 1 and 2 (unseen) and on unseen slides of the training hospitals (seen).
+- Macenko parameters are estimated per slide from 32 patches and need no labels.
+- `stainlib.py`: Macenko (fit per slide, apply per patch, plausibility check), HED augmentation, controlled shifts, Lab statistics, MMD, hospital identifiability. NumPy, scikit-image and scikit-learn only.
+- `trainlib.py`: dataset, split by hospital and slide, training, evaluation, feature extraction (PyTorch).
+- `extras/`: diagnostic scripts for the corrupted stain vectors (see below).
 
-## Einrichtung und Reihenfolge
+## Setup and order
 
 ```bash
 cd experiments
@@ -27,52 +27,52 @@ pip install -r requirements.txt
 jupyter lab
 ```
 
-1. Notebook 1 ausführen. Es lädt den Datensatz nach `data/`, speichert Split und Stain-Parameter in `results/` und Modelle in `models/` (beides nicht im Repository).
-2. Notebook 2 und 3 in beliebiger Reihenfolge.
+1. Run notebook 1. It downloads the dataset to `data/`, saves the split and stain parameters to `results/` and the models to `models/` (neither is in the repository).
+2. Run notebooks 2 and 3 in any order.
 
-Läufe werden in Notebook 1 über `LAUF` gewählt: `"standard"` (vortrainiert), `"scratch"` (von Grund auf), `"dark60"` und `"scratch60"` (dieselben mit Filter für dunkle Pixel, nur Macenko-Varianten) sowie `"tellez"` (von Grund auf, 10 Epochen, HED σ = 0,2). Jeder Lauf bekommt einen eigenen Namenszusatz; nichts wird überschrieben. Notebook 2 und 3 nutzen mit `MACENKO_DARK = 60` den korrigierten Lauf, mit `None` den ursprünglichen.
+Runs are selected in notebook 1 via `RUN_NAME`: `"standard"` (pretrained), `"scratch"` (from scratch), `"dark60"` and `"scratch60"` (the same with the dark-pixel filter, Macenko variants only) and `"tellez"` (from scratch, 10 epochs, HED σ = 0.2). Each run gets its own file name suffix; nothing is overwritten. Notebooks 2 and 3 use the corrected run with `MACENKO_DARK = 60` and the original one with `None`.
 
-## Ergebnisse
+## Results
 
-Genauigkeit in Prozent, Mittel über drei Durchläufe. Macenko mit Filter für dunkle Pixel (Schwelle 60).
+Accuracy in percent, mean over three runs. Macenko with the dark-pixel filter (threshold 60).
 
-| Training | Variante | bekannte Spitäler | Spital 1 | Spital 2 | fremde Spitäler |
+| Training | Variant | seen hospitals | hospital 1 | hospital 2 | unseen hospitals |
 | --- | --- | --- | --- | --- | --- |
-| von Grund auf, 5 Epochen | ohne Schutz | 95,0 | 80,8 | 67,4 | 74,1 |
-| | HED-Augmentation | 92,2 | 84,4 | 80,4 | 82,4 |
-| | Macenko | 95,1 | 81,6 | 91,7 | 86,6 |
-| | Macenko + HED | 94,3 | 83,6 | 91,7 | 87,6 |
-| ImageNet-vortrainiert, 3 Epochen | ohne Schutz | 85,7 | 88,3 | 89,0 | 88,7 |
-| | HED-Augmentation | 93,2 | 90,4 | 91,1 | 90,8 |
-| | Macenko | 91,9 | 87,4 | 95,3 | 91,4 |
-| | Macenko + HED | 93,7 | 88,3 | 95,2 | 91,8 |
+| from scratch, 5 epochs | no protection | 95.0 | 80.8 | 67.4 | 74.1 |
+| | HED augmentation | 92.2 | 84.4 | 80.4 | 82.4 |
+| | Macenko | 95.1 | 81.6 | 91.7 | 86.6 |
+| | Macenko + HED | 94.3 | 83.6 | 91.7 | 87.6 |
+| ImageNet-pretrained, 3 epochs | no protection | 85.7 | 88.3 | 89.0 | 88.7 |
+| | HED augmentation | 93.2 | 90.4 | 91.1 | 90.8 |
+| | Macenko | 91.9 | 87.4 | 95.3 | 91.4 |
+| | Macenko + HED | 93.7 | 88.3 | 95.2 | 91.8 |
 
-- Ohne Vortraining kostet ein fremdes Spital 21 Punkte. Macenko holt 12,5 davon zurück, fast alles in Spital 2, dem Farbausreisser.
-- Mit Vortraining ist die Lücke weg. Macenko bringt im Mittel 2,7 Punkte: Spital 2 gewinnt 6, Spital 1 verliert knapp einen. In Spital 1 ist in beiden Bedingungen die Augmentation besser.
-- Stresstest (Notebook 2, vortrainiert, ein Durchlauf): Bei künstlicher Farbverschiebung σ = 0,5 kippen 17,1 % der Entscheide ohne Schutz, 7,6 % mit HED-Augmentation und 1,9 % mit Macenko. Ab σ ≈ 0,3 liegt Macenko vor der Augmentation.
-- Shift ohne Labels (Notebook 3): Der mittlere Farbabstand zweier Spitäler sinkt von ΔE 16,5 auf 5,9; im Farbton allein von 12,7 auf 2,9, der Rest ist Helligkeit. Das Spital bleibt aus Bildmerkmalen zu 79 % erkennbar (roh 85 %, Zufall 20 %).
+- Without pretraining, an unseen hospital costs 21 points. Macenko recovers 12.5 of them, almost all in hospital 2, the color outlier.
+- With pretraining the gap disappears. Macenko adds 2.7 points on average: hospital 2 gains 6, hospital 1 loses just under one. In hospital 1, augmentation is better under both conditions.
+- Stress test (notebook 2, pretrained, one run): with an artificial color shift of σ = 0.5, 17.1 % of decisions flip with no protection, 7.6 % with HED augmentation and 1.9 % with Macenko. From σ ≈ 0.3 on, Macenko is ahead of augmentation.
+- Shift without labels (notebook 3): the mean color difference between two hospitals drops from ΔE 16.5 to 5.9; in hue alone from 12.7 to 2.9, the rest is lightness. The hospital remains 79 % identifiable from image features (raw 85 %, chance 20 %).
 
-Die vollständigen Zahlen stehen in `results/` (`nb1_all_conditions.csv` enthält alle Läufe, auch die ursprünglichen ohne Filter).
+The full numbers are in `results/` (`nb1_all_conditions.csv` contains all runs, including the original ones without the filter).
 
-## Verfälschte Farbvektoren und Filter für dunkle Pixel
+## Corrupted stain vectors and the dark-pixel filter
 
-Im ursprünglichen Lauf waren die Macenko-Vektoren in 16 von 50 Slides verfälscht: Der Hämatoxylin-Vektor lag fast auf der Grauachse (Winkel unter 5°) oder die H-Intensität betrug genau 9,49, den Wert eines schwarzen Pixels. Ursache sind sehr dunkle, kaum bunte Pixel:
+In the original run, the Macenko vectors were corrupted in 16 of 50 slides: the hematoxylin vector lay almost on the gray axis (angle below 5°) or the H intensity was exactly 9.49, the value of a black pixel. The cause is very dark, barely colored pixels (`extras/check_black_level.py`, `results/check_dark_pixels.csv`):
 
-| Spital | Anteil Pixel mit hellstem Kanal < 60 | mittleres RGB | Buntheit |
+| Hospital | Share of pixels with brightest channel < 60 | mean RGB | colorfulness |
 | --- | --- | --- | --- |
-| 0 | 0,5 % | 6 / 3 / 7 | 4,7 |
-| 1 | 1,1 % | 37 / 23 / 35 | 15,2 |
-| 2 | 0,08 % | 19 / 8 / 50 | 42,0 |
-| 3 | 0,30 % | 45 / 16 / 52 | 36,2 |
+| 0 | 0.5 % | 6 / 3 / 7 | 4.7 |
+| 1 | 1.1 % | 37 / 23 / 35 | 15.2 |
+| 2 | 0.08 % | 19 / 8 / 50 | 42.0 |
+| 3 | 0.30 % | 45 / 16 / 52 | 36.2 |
 | 4 | 0 % | – | – |
 
-Dichte Zellkerne (Spital 2, 3) bleiben auch dunkel kräftig blauviolett und stören nicht. Fast graue Pixel liegen im Dichteraum nahe der Grauachse und ziehen den Hämatoxylin-Vektor dorthin. Was diese Pixel im Gewebe sind, wurde nicht angesehen.
+Dense nuclei (hospitals 2, 3) stay strongly blue-violet even when dark and cause no problems. Almost gray pixels lie close to the gray axis in density space and pull the hematoxylin vector towards it. What these pixels are in the tissue was not inspected.
 
-Korrektur: `macenko_fit(..., dark_thresh=60)` ignoriert Pixel, deren hellster Kanal unter 60 liegt. Danach ist keine Slide mehr auffällig. Ein Filter bei 30 reichte nicht: Er erfasste Spital 1 nicht und senkte dessen Genauigkeit auf 79 %. Derselbe Filter steckt jetzt im `MacenkoNormalizer` der App (`src/normalizers/macenko.py`, Test in `tests/test_macenko_dark_pixels.py`).
+Fix: `macenko_fit(..., dark_thresh=60)` ignores pixels whose brightest channel is below 60. After that, no slide is flagged any more. A filter at 30 was not enough: it missed hospital 1 and lowered its accuracy to 79 % (`extras/diagnose_hospital1.py`, `results/nb1_filter_comparison.csv`, `results/check_black_level_hospital1.csv`). The same filter is now part of the app's `MacenkoNormalizer` (`src/normalizers/macenko.py`, test in `tests/test_macenko_dark_pixels.py`).
 
-## Grenzen
+## Limitations
 
-- Ein Datensatz aus fünf niederländischen Zentren mit ähnlichen Protokollen.
-- Drei Durchläufe, zwei Testspitäler: Unterschiede von ein bis drei Punkten sind nicht belastbar.
-- Angelehnt an Camelyon17-WILDS (Koh et al. 2021), keine Reproduktion: WILDS nutzt ein DenseNet-121 und testet nur auf Spital 2.
-- Der Stresstest verschiebt Farbe künstlich; ob σ = 0,5 einem realen Laborunterschied entspricht, wurde nicht gemessen.
+- One dataset from five Dutch centers with similar protocols.
+- Three runs, two test hospitals: differences of one to three points are not reliable.
+- Modeled on Camelyon17-WILDS (Koh et al. 2021), not a reproduction: WILDS uses a DenseNet-121 and tests only on hospital 2.
+- The stress test shifts color artificially; whether σ = 0.5 corresponds to a real difference between labs was not measured.

@@ -156,7 +156,7 @@ three runs:
 
 This is a small replication on one public dataset, not a clinical study.
 These experiments were presented in the talk *"Domain Shift & Datenqualität: Wie Bildstandardisierung KI-Modelle in der Praxis robuster macht"* at the tfz Medical Cluster (Technologie Forum Zug), 24 November 2026.
-Details, limitations and all numbers: [`experiments/README.md`](experiments/README.md) (in German).
+Details, limitations and all numbers: [`experiments/README.md`](experiments/README.md).
  
 ---
  

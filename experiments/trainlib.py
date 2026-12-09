@@ -1,6 +1,6 @@
 """
-trainlib – PyTorch-Teil der Experimente: Daten (Camelyon17-WILDS), Modell, Training,
-Evaluation und Zeitmessung. Die Farbfunktionen liegen in stainlib.py.
+trainlib – PyTorch part of the experiments: data (Camelyon17-WILDS), model, training,
+evaluation and timing. The color functions live in stainlib.py.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ VARIANTS = ("baseline", "macenko", "hed", "macenko+hed")
 
 
 # --------------------------------------------------------------------------------------
-# Gerät und Daten
+# Device and data
 # --------------------------------------------------------------------------------------
 
 def get_device() -> torch.device:
@@ -35,9 +35,9 @@ def get_device() -> torch.device:
 
 
 def load_camelyon(root: str = "data", download: bool = True):
-    """Lädt Camelyon17-WILDS (ca. 450'000 Patches 96x96 aus 5 Spitälern, 50 Slides).
+    """Loads Camelyon17-WILDS (approx. 450,000 patches of 96x96 from 5 hospitals, 50 slides).
 
-    Rückgabe: (WILDS-Datensatz, meta) mit meta = {'hospital', 'slide', 'y'} als NumPy-Arrays.
+    Returns: (WILDS dataset, meta) with meta = {'hospital', 'slide', 'y'} as NumPy arrays.
     """
     from wilds import get_dataset
 
@@ -57,7 +57,7 @@ def load_image(ds, i: int) -> np.ndarray:
 
 
 def _balanced(idx: np.ndarray, y: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
-    """Bis zu n Indizes, je zur Hälfte Tumor und Normalgewebe."""
+    """Up to n indices, half tumor and half normal tissue."""
     parts = []
     for label in (0, 1):
         pool = idx[y[idx] == label]
@@ -69,11 +69,11 @@ def _balanced(idx: np.ndarray, y: np.ndarray, n: int, rng: np.random.Generator) 
 
 def make_split(meta: dict, train_hosp, n_train_per_hosp: int = 10_000, n_val_slides_per_hosp: int = 2,
                n_eval_per_hosp: int = 4_000, seed: int = 0) -> dict:
-    """Split nach Spital und Slide.
+    """Split by hospital and slide.
 
-    train   : Patches aus den Trainingsspitälern (ohne die Validierungs-Slides)
-    id_val  : andere Slides derselben Spitäler -> Leistung ohne Domain Shift
-    ood[h]  : jedes nicht trainierte Spital einzeln -> Leistung mit Domain Shift
+    train   : patches from the training hospitals (excluding the validation slides)
+    id_val  : other slides of the same hospitals -> performance without domain shift
+    ood[h]  : each hospital not used for training, separately -> performance with domain shift
     """
     rng = np.random.default_rng(seed)
     hosp, slide, y = meta["hospital"], meta["slide"], meta["y"]
@@ -107,11 +107,11 @@ def load_json(path):
 
 
 # --------------------------------------------------------------------------------------
-# Macenko-Parameter pro Slide
+# Macenko parameters per slide
 # --------------------------------------------------------------------------------------
 
 def fit_reference(ds, indices, k: int = 256, seed: int = 0, dark_thresh=None) -> sl.StainParams:
-    """Referenz = Macenko-Schätzung auf einem Mosaik zufälliger Trainingspatches."""
+    """Reference = Macenko estimate on a mosaic of random training patches."""
     rng = np.random.default_rng(seed)
     sel = rng.choice(np.asarray(indices), size=min(k, len(indices)), replace=False)
     return sl.macenko_fit(sl.mosaic([load_image(ds, i) for i in sel]), dark_thresh=dark_thresh)
@@ -119,11 +119,11 @@ def fit_reference(ds, indices, k: int = 256, seed: int = 0, dark_thresh=None) ->
 
 def fit_slide_params(ds, meta: dict, slides=None, k: int = 32, seed: int = 0, perturb=None,
                      verbose: bool = True, dark_thresh=None) -> dict:
-    """Schätzt Stain-Matrix und Intensität einmal pro Slide aus k zufälligen Patches.
+    """Estimates stain matrix and intensity once per slide from k random patches.
 
-    Nutzt keine Labels – ist daher auch auf Testdaten zulässig.
-    perturb: optionale Testzeit-Verschiebung (für Notebook 2), wird vor dem Fit angewandt.
-    Slides, bei denen die Schätzung scheitert, fehlen im Ergebnis (-> Patches bleiben unverändert).
+    Uses no labels – therefore also permissible on test data.
+    perturb: optional test-time shift (for notebook 2), applied before the fit.
+    Slides where the estimate fails are missing from the result (-> patches stay unchanged).
     """
     rng = np.random.default_rng(seed)
     slides = np.unique(meta["slide"]) if slides is None else np.asarray(slides)
@@ -142,7 +142,7 @@ def fit_slide_params(ds, meta: dict, slides=None, k: int = 32, seed: int = 0, pe
         except (ValueError, np.linalg.LinAlgError):
             failed.append(int(s))
     if verbose:
-        print(f"Slide-Parameter: {len(params)} geschätzt, {len(failed)} fehlgeschlagen {failed or ''}")
+        print(f"Slide parameters: {len(params)} estimated, {len(failed)} failed {failed or ''}")
     return params
 
 
@@ -162,19 +162,19 @@ def load_pickle(path):
 # --------------------------------------------------------------------------------------
 
 class PatchDataset(Dataset):
-    """Liefert (Tensor, Label, Spital). Reihenfolge der Bildschritte:
+    """Returns (tensor, label, hospital). Order of the image steps:
 
-    1. Testzeit-Verschiebung (perturb, nur Notebook 2)
-    2. Macenko mit den Parametern des Slides (mode enthält 'macenko')
-    3. nur Training: HED-Jitter (mode enthält 'hed'), Drehung/Spiegelung (geo_aug=True)
+    1. Test-time shift (perturb, notebook 2 only)
+    2. Macenko with the slide's parameters (mode contains 'macenko')
+    3. Training only: HED jitter (mode contains 'hed'), rotation/flip (geo_aug=True)
     """
 
     def __init__(self, wds, indices, meta: dict, mode: str = "baseline", slide_params: dict | None = None,
                  ref: sl.StainParams | None = None, train: bool = False, hed_sigma: float = 0.1, perturb=None,
                  geo_aug: bool = True):
-        assert mode in VARIANTS, f"mode muss eines von {VARIANTS} sein"
+        assert mode in VARIANTS, f"mode must be one of {VARIANTS}"
         if "macenko" in mode:
-            assert slide_params is not None and ref is not None, "macenko braucht slide_params und ref"
+            assert slide_params is not None and ref is not None, "macenko needs slide_params and ref"
         self.wds, self.indices = wds, np.asarray(indices, dtype=np.int64)
         self.y, self.hosp, self.slide = meta["y"], meta["hospital"], meta["slide"]
         self.mode, self.slide_params, self.ref = mode, slide_params or {}, ref
@@ -185,12 +185,12 @@ class PatchDataset(Dataset):
         return len(self.indices)
 
     def _rng_get(self) -> np.random.Generator:
-        if self._rng is None:  # pro Worker eigener Zufallsstrom
+        if self._rng is None:  # separate random stream per worker
             self._rng = np.random.default_rng(torch.initial_seed() % 2**32)
         return self._rng
 
     def image(self, k: int) -> np.ndarray:
-        """Vorverarbeitetes Bild als uint8-Array (für Abbildungen)."""
+        """Preprocessed image as a uint8 array (for figures)."""
         i = int(self.indices[k])
         s = int(self.slide[i])
         img = load_image(self.wds, i)
@@ -218,7 +218,7 @@ class PatchDataset(Dataset):
 
 
 def benchmark_transform(ds: PatchDataset, n: int = 500) -> float:
-    """Millisekunden pro Patch für Laden + Vorverarbeitung (ein CPU-Kern)."""
+    """Milliseconds per patch for loading + preprocessing (one CPU core)."""
     n = min(n, len(ds))
     t0 = time.perf_counter()
     for k in range(n):
@@ -227,7 +227,7 @@ def benchmark_transform(ds: PatchDataset, n: int = 500) -> float:
 
 
 # --------------------------------------------------------------------------------------
-# Modell, Training, Evaluation
+# Model, training, evaluation
 # --------------------------------------------------------------------------------------
 
 def build_model(arch: str = "resnet18", pretrained: bool = True) -> nn.Module:
@@ -252,7 +252,7 @@ def _loader(ds, batch_size, shuffle, workers, device, drop_last=False):
 def train_model(model: nn.Module, train_ds: Dataset, epochs: int = 3, batch_size: int = 128,
                 lr: float = 3e-4, workers: int = 4, device: torch.device | None = None,
                 log=print) -> dict:
-    """Trainiert und misst die Zeit. Rückgabe: Zeitmessungen (Sekunden, Bilder/s)."""
+    """Trains and measures the time. Returns: timings (seconds, images/s)."""
     device = device or get_device()
     model.to(device)
     loader = _loader(train_ds, batch_size, True, workers, device, drop_last=True)
@@ -281,7 +281,7 @@ def train_model(model: nn.Module, train_ds: Dataset, epochs: int = 3, batch_size
         if device.type == "cuda":
             torch.cuda.synchronize()
         t["epoch_s"].append(time.perf_counter() - t0)
-        log(f"  Epoche {ep + 1}/{epochs}: Loss {loss_sum / max(nb, 1):.4f}, {t['epoch_s'][-1]:.0f} s")
+        log(f"  Epoch {ep + 1}/{epochs}: Loss {loss_sum / max(nb, 1):.4f}, {t['epoch_s'][-1]:.0f} s")
     t["train_s"] = float(sum(t["epoch_s"]))
     t["images_per_s"] = t["images"] / max(t["train_s"], 1e-9)
     return t
@@ -317,7 +317,7 @@ def metrics(pred: dict) -> dict:
 @torch.no_grad()
 def extract_features(model: nn.Module, ds: Dataset, batch_size: int = 256, workers: int = 4,
                      device: torch.device | None = None) -> np.ndarray:
-    """Merkmale der vorletzten Schicht (ResNet: globales Pooling vor fc)."""
+    """Features of the penultimate layer (ResNet: global pooling before fc)."""
     device = device or get_device()
     backbone = nn.Sequential(*list(model.children())[:-1]).to(device).eval()
     feats = []
@@ -327,14 +327,14 @@ def extract_features(model: nn.Module, ds: Dataset, batch_size: int = 256, worke
 
 
 # --------------------------------------------------------------------------------------
-# Ein komplettes Experiment
+# A complete experiment
 # --------------------------------------------------------------------------------------
 
 def run_suffix(cfg: dict) -> str:
-    """Namenszusatz für Dateien: leer bei der Standardbedingung (vortrainiert + Drehung/Spiegelung,
-    3 Epochen, hed_sigma 0.1, Original-Macenko), sonst z. B. '_scratch_nogeo' oder
-    '_scratch_nogeo_ep10_hed0.2_dark'. So bleiben die Standard-Dateinamen für Notebook 2 und 3 gleich
-    und frühere Ergebnisse werden nie überschrieben."""
+    """File name suffix: empty for the standard condition (pretrained + rotation/flip,
+    3 epochs, hed_sigma 0.1, original Macenko), otherwise e.g. '_scratch_nogeo' or
+    '_scratch_nogeo_ep10_hed0.2_dark'. This keeps the standard file names for notebooks 2 and 3 unchanged
+    and earlier results are never overwritten."""
     pretrained = cfg.get("pretrained", True)
     parts = []
     if not pretrained:
@@ -353,11 +353,11 @@ def run_suffix(cfg: dict) -> str:
 
 def run_experiment(wds, meta, split, variants, seeds, slide_params, ref, cfg: dict,
                    model_dir: str | None = "models", log=print) -> tuple[list, dict]:
-    """Trainiert jede Variante mit jedem Seed und wertet ID- und OOD-Leistung aus.
+    """Trains every variant with every seed and evaluates ID and OOD performance.
 
     cfg: epochs, batch_size, lr, workers, hed_sigma, arch,
-         pretrained (Standard True: ImageNet-Gewichte), geo_aug (Standard True: Drehung/Spiegelung)
-    Rückgabe: (Ergebniszeilen, Zeitmessungen je Variante/Seed)
+         pretrained (default True: ImageNet weights), geo_aug (default True: rotation/flip)
+    Returns: (result rows, timings per variant/seed)
     """
     pretrained, geo_aug = cfg.get("pretrained", True), cfg.get("geo_aug", True)
     cond = run_suffix(cfg)
@@ -365,7 +365,7 @@ def run_experiment(wds, meta, split, variants, seeds, slide_params, ref, cfg: di
     rows, timings = [], {}
     for seed in seeds:
         for v in variants:
-            log(f"\n=== {v} | Seed {seed} | Trainingsspitäler {split['train_hosp']} | "
+            log(f"\n=== {v} | Seed {seed} | training hospitals {split['train_hosp']} | "
                 f"pretrained={pretrained} geo_aug={geo_aug} ===")
             torch.manual_seed(seed)
             np.random.seed(seed)
