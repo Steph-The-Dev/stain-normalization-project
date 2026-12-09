@@ -1,4 +1,4 @@
-variant,seed,train_hosp,pretrained,geo_aug,epochs,eval,acc,auc,n,bedingung,setting
+variant,seed,train_hosp,pretrained,geo_aug,epochs,eval,acc,auc,n,condition,setting
 baseline,0,"[0, 3, 4]",True,True,3,id_val,0.853775469436676,0.9474738077434364,10012,_standard,ID
 baseline,0,"[0, 3, 4]",True,True,3,ood_h1,0.86,0.97544825,4000,_standard,OOD
 baseline,0,"[0, 3, 4]",True,True,3,ood_h2,0.882,0.969265875,4000,_standard,OOD
